@@ -7,19 +7,20 @@
   "priorIngredientsRegisteredProducts": 2163,
   "supplementalSourceCollection": {
     "scope": "manufacturer-and-donki-full-ingredients-plus-editorial-name-only-candidates",
-    "recordsFromSupplementalSources": 4330,
+    "recordsFromSupplementalSources": 4416,
     "donkiExplicitFullIngredientProducts": 11,
-    "manufacturerOfficialFullIngredientProducts": 2925,
-    "totalExplicitFullIngredientProducts": 4240,
+    "manufacturerOfficialFullIngredientProducts": 2986,
+    "totalExplicitFullIngredientProducts": 4326,
     "donkiUnverifiedCompletenessIngredientListings": 0,
     "editorialNameOnlyReferences": 77,
     "amazonAutomatedCollection": false,
     "notDeduplicatedWithMarketplaceNameReferences": true,
     "fullIngredientRecordsNotMergedIntoOriginal2163": true,
     "sourceCatalogFile": "supplemental-source-catalog-20261111.json",
-    "yodobashiExplicitFullIngredientProducts": 262,
+    "yodobashiExplicitFullIngredientProducts": 264,
     "rakutenExplicitFullIngredientProducts": 295,
-    "checkedOn": "2026-11-30"
+    "checkedOn": "2026-11-30",
+    "rakutenExplicitFullProductRecords": 215
   },
   "additionalFullIngredientCollection": {
     "separatelyAudited": true,
