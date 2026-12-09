@@ -68,7 +68,14 @@ let lookupVersion=0,lookupAbort=null,typingTimer=null;
 let pendingPartialCompletion=null,pendingMedicatedGroups=null;
 function beginLookup(){lookupAbort?.abort();lookupAbort=new AbortController();return {version:++lookupVersion,signal:lookupAbort.signal};}
 function busy(value){$('searchBtn').disabled=value;$('fetchOfficial').disabled=value;$('searchBtn').textContent=value?'検索中…':'検索';$('search').setAttribute('aria-busy',String(value));}
-const $=id=>document.getElementById(id);let remoteProduct=null;let current=[],selected='root',inputMode='search',official=false,ocrRequired=false,worker,report='',reportCore='',bloomRecommendation=null,posterState=null;
+const $=id=>document.getElementById(id);
+// Pro（有料）の設定。決済リンクと解放キーは Stripe 登録後にここへ差し込む。空の間は「販売の準備中」として動き、アプリの動作確認だけできる。
+const PRO_CONFIG={storageKey:'formulaBloomProV1',unlockKey:'',links:{monthly:'',yearly:'',lifetime:''}};
+function proStore(){try{return localStorage;}catch{return null;}}
+function isProUnlocked(){const s=proStore();if(!s)return false;try{return s.getItem(PRO_CONFIG.storageKey)==='1';}catch{return false;}}
+function setProUnlocked(){const s=proStore();if(!s)return;try{s.setItem(PRO_CONFIG.storageKey,'1');}catch{}}
+function applyProFromUrl(){try{const params=new URLSearchParams(location.search);const key=params.get('pro');if(!key)return false;if(PRO_CONFIG.unlockKey&&key===PRO_CONFIG.unlockKey){setProUnlocked();params.delete('pro');const rest=params.toString();history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash);return true;}return false;}catch{return false;}}
+function setupProUi(){const status=$('proStatus');if(!status)return;status.textContent=isProUnlocked()?'Proは開いています。この端末では、Proの機能を全部使えます。':'Proはまだ開いていません。';for(const [id,url] of [['proMonthlyLink',PRO_CONFIG.links.monthly],['proYearlyLink',PRO_CONFIG.links.yearly],['proLifetimeLink',PRO_CONFIG.links.lifetime]]){const a=$(id);if(a){if(url){a.href=url;a.hidden=false;}else a.hidden=true;}}const apply=$('proCodeApply');if(apply)apply.onclick=()=>{const input=$('proCodeInput'),note=$('proCodeStatus');const value=input?input.value.trim():'';if(!PRO_CONFIG.unlockKey){if(note)note.textContent='まだ販売の準備中です。';return;}if(value&&value===PRO_CONFIG.unlockKey){setProUnlocked();setupProUi();if(note)note.textContent='Proが開きました。';}else if(note)note.textContent='コードが違います。購入後に届いたコードを、そのまま入れてください。';};}let remoteProduct=null;let current=[],selected='root',inputMode='search',official=false,ocrRequired=false,worker,report='',reportCore='',bloomRecommendation=null,posterState=null;
 function showScopeExcluded(name='このメーカー'){
  $('searchResults').replaceChildren();
  const p=document.createElement('p');p.className='muted';
@@ -81,7 +88,7 @@ function showScopeExcluded(name='このメーカー'){
 const japaneseName=x=>remoteProduct?.englishInciReference?x.name:(japaneseIngredientLabel(x.name,{kind:$('kind').value})||'日本語表示名未確認');
 const escape=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if($('guideParts'))$('guideParts').innerHTML=groups.map(([,name,title,desc])=>`<div><b>${name}</b><p>${title}<br>${desc}</p></div>`).join('');
-function tab(name){lookupAbort?.abort();++lookupVersion;clearTimeout(typingTimer);busy(false);inputMode=name;if(name!=='image')hideOCRReview();else if(ocrRequired)refreshOCRReview();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==name);$('editorDetails').open=name!=='search';}
+function tab(name){lookupAbort?.abort();++lookupVersion;clearTimeout(typingTimer);busy(false);inputMode=name;if(name!=='image')hideOCRReview();else if(ocrRequired)refreshOCRReview();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==name);$('editorDetails').open=name!=='search';if(name==='text'){const ta=$('ingredients');if(ta){ta.focus({preventScroll:true});$('editorDetails').scrollIntoView?.({behavior:'auto',block:'nearest'});}}}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function loadProduct(){invalidate();$('japanConfirmed').checked=true;remoteProduct=null;$('sourceInfo').replaceChildren();official=true;ocrRequired=false;$('ingredients').value=product.ingredients;$('kind').value='cosmetic';$('origin').textContent=product.order;$('error').textContent='';tab('search');run();}
 $('sample').onclick=loadProduct;
@@ -1729,14 +1736,55 @@ async function showKoreaMarket(){
   const warnTitle=document.createElement('strong');warnTitle.textContent=data.warning.heading;warn.append(warnTitle);
   const warnBody=document.createElement('p');warnBody.textContent=data.warning.body;warn.append(warnBody);
   body.append(warn);
-  for(const record of data.records){
+  const note=document.createElement('p');note.className='muted';
+  note.textContent='出典: OLIVE YOUNG公式（USストア）／確認日: 2026-11-17／現物ラベルは未確認です。国内向けの収録とは別の枠で、件数には混ぜていません。';
+  const addButton=(record,parent)=>{
    const button=document.createElement('button');button.type='button';button.className='secondary';
    button.textContent=record.brandName+'｜'+record.productName+'（'+record.ingredientCount+'成分）';
    button.onclick=()=>showKoreaMarketProduct(record,data);
-   body.append(button);
+   parent.append(button);
+  };
+  if(!isProUnlocked()){
+   const sampleTitle=document.createElement('p');sampleTitle.className='muted';
+   sampleTitle.textContent='お試しで見られる商品（'+Math.min(5,data.records.length)+'件）';
+   body.append(sampleTitle);
+   for(const record of data.records.slice(0,5))addButton(record,body);
+   const gate=document.createElement('div');gate.className='boundary';
+   const gateText=document.createElement('p');
+   gateText.textContent='残りの'+(data.records.length-Math.min(5,data.records.length))+'件は、Pro（有料）で全部見られます。';
+   gate.append(gateText);
+   const gateButton=document.createElement('button');gateButton.type='button';gateButton.className='primary';
+   gateButton.textContent='Proについて見る';
+   gateButton.onclick=()=>{const pro=$('proDetails');if(pro){pro.open=true;pro.scrollIntoView?.({behavior:'auto',block:'nearest'});}};
+   gate.append(gateButton);
+   body.append(gate);
+   body.append(note);
+   return;
   }
-  const note=document.createElement('p');note.className='muted';
-  note.textContent='出典: OLIVE YOUNG公式（USストア）／確認日: 2026-11-17／現物ラベルは未確認です。国内向けの収録とは別の枠で、件数には混ぜていません。';
+  const filterLabel=document.createElement('label');filterLabel.htmlFor='koreaFilter';filterLabel.textContent='ブランド・商品名で絞る';
+  body.append(filterLabel);
+  const filter=document.createElement('input');filter.id='koreaFilter';filter.type='search';filter.placeholder='例：Anua、SKIN1004';filter.autocomplete='off';
+  body.append(filter);
+  const count=document.createElement('p');count.className='muted';body.append(count);
+  const area=document.createElement('div');body.append(area);
+  const more=document.createElement('button');more.type='button';more.className='secondary';more.textContent='さらに40商品を表示';
+  body.append(more);
+  let shown=0,entries=data.records;
+  const addMore=()=>{
+   for(const record of entries.slice(shown,shown+40))addButton(record,area);
+   shown=Math.min(shown+40,entries.length);
+   more.hidden=shown>=entries.length;
+  };
+  const render=()=>{
+   const key=filter.value.trim().toLowerCase();
+   entries=key?data.records.filter(r=>(r.brandName+' '+r.productName).toLowerCase().includes(key)):data.records;
+   shown=0;area.replaceChildren();
+   count.textContent='一致 '+entries.length+'商品。';
+   addMore();
+  };
+  more.onclick=addMore;
+  filter.addEventListener('input',render);
+  render();
   body.append(note);
  }catch(error){body.textContent='読み込めませんでした。';}
 }
@@ -1908,7 +1956,7 @@ function showSupplementalProduct(record,catalog,query='',sourceFilter=''){
     if(record.sourceUrl)sourceLink($('sourceInfo'),record.sourceUrl,'掲載元を開く');
     run();
    };
-   holder.append(analyze);
+   holder.insertBefore(analyze,ingredientList);
   }
  }
  const back=document.createElement('button');back.type='button';back.className='secondary';
@@ -2278,7 +2326,6 @@ function queryInputChanged(event){clearTimeout(typingTimer);lookupAbort?.abort()
 $('query').oninput=queryInputChanged;
 $('query').addEventListener('compositionstart',()=>{queryComposing=true;queryInputChanged();});
 $('query').addEventListener('compositionend',()=>{queryComposing=false;queryInputChanged();});
-document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{$('query').value=b.dataset.example;search();});
 function invalidate(){const inferred=$('inferencePanel');document.body.classList.remove('has-bloom');if(inferred){inferred.hidden=true;inferred.replaceChildren();}document.querySelector('.result-card')?.classList.remove('is-inference');historyTools?.reset();$('ingredientRows').replaceChildren();$('sourceInfo').replaceChildren();$('officialStatus').replaceChildren();$('summary').textContent='';$('coverage').textContent='';posterState=null;$('exportImage').disabled=true;$('shareImage').disabled=true;$('sourceQuality').textContent='解析前：出典・処方を確認してください。';$('shareStatus').textContent='';current=[];bloomRecommendation=null;report=reportCore='';$('flowerTypeTag').textContent='解析後に自動決定';$('flowerTypeReason').textContent='全成分の役割から花の種類を自動で決めます。';resetFlower($('flower'));$('flowerCaptionName').textContent='野の花';$('flowerCaptionNote').textContent='全成分から花を選びます。';$('formulaAim').textContent='';$('formulaAim').hidden=true;$('uncertainty').textContent='';$('analysisDetails').hidden=true;$('flowerTitle').textContent='入力後に、花にしてみましょう。';$('flowerSubtitle').textContent='内容を確認して解析ボタンを押してください。';$('resultBadge').textContent='未解析';buttons();}
 $('japanConfirmed').onchange=invalidate;
 $('kind').onchange=invalidate;$('claim').oninput=invalidate;
@@ -2392,7 +2439,7 @@ $('saveMyFormula').onclick=()=>{
  }catch(e){$('myFormulaStatus').textContent=e.message;}
 };
 
-$('analyze').onclick=run;buttons();resetFlower($('flower'));$('flowerCaptionName').textContent='野の花';$('flowerCaptionNote').textContent='全成分から花を選びます。';
+applyProFromUrl();$('analyze').onclick=run;buttons();setupProUi();resetFlower($('flower'));$('flowerCaptionName').textContent='野の花';$('flowerCaptionNote').textContent='全成分から花を選びます。';
 $('download').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='処方の花-解析.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let photoURL,photoFile;
 let ocrReviewGeneration=0;
