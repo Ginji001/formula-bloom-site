@@ -27,14 +27,13 @@
 }
 @media (max-width:360px){
   .site-footer__nav{gap:6px}
-  .site-footer__nav a{font-size:12px}
+  .site-footer__nav a{font-size:11px}
   .site-footer__stats{font-size:11px}
   .site-footer__note{font-size:10.5px}
 }
 
-/* 小画面では4リンクを折り返し、件数と注意書きも折り返す。幅390pxで両端が切れるのを防ぐ。基本規則の nowrap は残し、ここだけ上書きする。 */
+/* 小画面では文字と間隔を絞って4リンクを1段に収める。折り返しはしない。基本規則の nowrap はそのまま。 */
 @media (max-width:640px){
-  .site-footer__nav{flex-wrap:wrap;white-space:normal;gap:8px 20px}
-  .site-footer__stats{white-space:normal}
-  .site-footer__note{white-space:normal}
+  .site-footer__nav{gap:8px 12px}
+  .site-footer__nav a{font-size:12px}
 }
