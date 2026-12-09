@@ -31,3 +31,15 @@
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+/* 検索が先、花はあとから。解析前は結果のカードを出さない */
+body:not(.has-bloom) .result-card { display: none; }
+
+/* 花が出たあとだけ、入力と結果を横に並べる */
+@media (min-width:900px){
+  body.has-bloom .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+}
+
+/* 検索の行は横一列。キーボードで進む人にも輪郭を出す */
+#search .search-row{flex-direction: row;}
+.input-card button:focus-visible,.input-card summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
