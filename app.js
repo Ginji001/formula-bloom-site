@@ -54,7 +54,6 @@ import {checkProductIdentity,productCapacity} from './product-identity.js';
 import {recordForProduct,validateFormulaRecords,compareFormulaRecord,mergeFormulaArchives} from './formula-archive.js';
 import {needsMultipartFormulaReview} from './multipart-formula-safety.js';
 import {productsWithVerifiedArchive,itemHasArchiveInCatalog,visibleFormulaFamilies} from './formula-discovery.js';
-import {createOCRLexicon,findOCRCorrections,applyOCRCorrection} from './ocr-review.js';
 import {prepareSharedFormula,extractIngredientCandidates,extractMedicatedIngredientCandidates,sharedSource} from './shared-source.js';
 import {comparePartialCompletion,ingredientMatchKey,rankCopiedCandidates} from './partial-formula-completion.js';
 import {listingNameKey,listingNameCollisionCounts,sourceListingId} from './marketplace-name-identity.js';
@@ -88,7 +87,7 @@ function showScopeExcluded(name='このメーカー'){
 const japaneseName=x=>remoteProduct?.englishInciReference?x.name:(japaneseIngredientLabel(x.name,{kind:$('kind').value})||'日本語表示名未確認');
 const escape=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if($('guideParts'))$('guideParts').innerHTML=groups.map(([,name,title,desc])=>`<div><b>${name}</b><p>${title}<br>${desc}</p></div>`).join('');
-function tab(name){lookupAbort?.abort();++lookupVersion;clearTimeout(typingTimer);busy(false);inputMode=name;if(name!=='image')hideOCRReview();else if(ocrRequired)refreshOCRReview();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==name);$('editorDetails').open=name!=='search';if(name==='text'){const ta=$('ingredients');if(ta){ta.focus({preventScroll:true});$('editorDetails').scrollIntoView?.({behavior:'auto',block:'nearest'});}}}
+function tab(name){lookupAbort?.abort();++lookupVersion;clearTimeout(typingTimer);busy(false);inputMode=name;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==name);$('editorDetails').open=name!=='search';if(name==='text'){const ta=$('ingredients');if(ta){ta.focus({preventScroll:true});$('editorDetails').scrollIntoView?.({behavior:'auto',block:'nearest'});}}}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function loadProduct(){invalidate();$('japanConfirmed').checked=true;remoteProduct=null;$('sourceInfo').replaceChildren();official=true;ocrRequired=false;$('ingredients').value=product.ingredients;$('kind').value='cosmetic';$('origin').textContent=product.order;$('error').textContent='';tab('search');run();}
 $('sample').onclick=loadProduct;
@@ -869,7 +868,7 @@ function showRoundlabPackageReview(container){
  steps.append(compare,result);
  const photo=document.createElement('button');photo.type='button';photo.className='secondary';
  photo.textContent='現物の日本語成分ラベルを写真で確認';
- photo.onclick=()=>{tab('image');$('ocrStatus').textContent='原画像とバーコード・容量・製造販売元・全成分を確認してください。読み取った成分は自動保存されません。';$('photo').click();};
+ photo.onclick=()=>{tab('image');$('ocrStatus').textContent='正面の商品名・ブランド名が大きく写った写真を選んでください。写真は端末の外へ送りません。';$('photo').click();};
  steps.append(photo);
  const contactHeading=document.createElement('h4');contactHeading.textContent='2．国内取扱企業へ個別SKUの資料を問い合わせる';
  const note=document.createElement('p');note.className='muted';note.textContent='株式会社潮音コスメティックはROUND LABを取扱ブランドとして掲載していますが、当該80mL品の輸入販売責任者であるとは確認できていません。まず問い合わせ先として確認します。';
@@ -2329,7 +2328,7 @@ $('query').addEventListener('compositionend',()=>{queryComposing=false;queryInpu
 function invalidate(){const inferred=$('inferencePanel');document.body.classList.remove('has-bloom');if(inferred){inferred.hidden=true;inferred.replaceChildren();}document.querySelector('.result-card')?.classList.remove('is-inference');historyTools?.reset();$('ingredientRows').replaceChildren();$('sourceInfo').replaceChildren();$('officialStatus').replaceChildren();$('summary').textContent='';$('coverage').textContent='';posterState=null;$('exportImage').disabled=true;$('shareImage').disabled=true;$('sourceQuality').textContent='解析前：出典・処方を確認してください。';$('shareStatus').textContent='';current=[];bloomRecommendation=null;report=reportCore='';$('flowerTypeTag').textContent='解析後に自動決定';$('flowerTypeReason').textContent='全成分の役割から花の種類を自動で決めます。';resetFlower($('flower'));$('flowerCaptionName').textContent='野の花';$('flowerCaptionNote').textContent='全成分から花を選びます。';$('formulaAim').textContent='';$('formulaAim').hidden=true;$('uncertainty').textContent='';$('analysisDetails').hidden=true;$('flowerTitle').textContent='入力後に、花にしてみましょう。';$('flowerSubtitle').textContent='内容を確認して解析ボタンを押してください。';$('resultBadge').textContent='未解析';buttons();}
 $('japanConfirmed').onchange=invalidate;
 $('kind').onchange=invalidate;$('claim').oninput=invalidate;
-$('ingredients').oninput=()=>{invalidate();$('japanConfirmed').checked=false;remoteProduct=null;$('sourceInfo').replaceChildren();official=false;$('origin').textContent='利用者入力・配合量は未確認';if(inputMode!=='image')ocrRequired=false;if(ocrRequired)$('ocrChecked').checked=false;if(inputMode==='image'&&ocrRequired){$('origin').textContent='写真の文字読み取り・確認中';refreshOCRReview();}else hideOCRReview();};
+$('ingredients').oninput=()=>{invalidate();$('japanConfirmed').checked=false;remoteProduct=null;$('sourceInfo').replaceChildren();official=false;$('origin').textContent='利用者入力・配合量は未確認';};
 function part(id){selected=id;const g=groups.find(g=>g[0]===id),list=current.filter(x=>x.group===id);$('partDetail').replaceChildren();const title=document.createElement('strong');title.textContent=`${g[1]}｜${g[2]}`;$('partDetail').append(title);const p=document.createElement('p');p.textContent=current.length?(list.length?list.map(x=>`${japaneseName(x)}（${x.role}）`).join('、'):'該当する成分を辞書では確認できません。未収録成分が担う可能性はあります。'):g[3];$('partDetail').append(p);document.querySelectorAll('[data-part]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part===id)));$('visualPetal').style.opacity='1';}
 function buttons(){ $('partButtons').replaceChildren();for(const [id,name] of groups){const b=document.createElement('button');b.dataset.part=id;b.textContent=name;const small=document.createElement('small');small.textContent=current.length?`${current.filter(x=>x.group===id).length}成分`:'—';b.append(small);b.onclick=()=>part(id);$('partButtons').append(b);}part(selected);}
 function revealBloom(){
@@ -2366,7 +2365,7 @@ function showAutomaticFlower(){
   report=reportCore+'\n\n出典・処方: '+$('sourceQuality').textContent+'\n\n処方の狙い（成分からの推定）: '+intent+'\n花の種類: '+flower.name+'（自動判定）\n選定理由: '+choice.reasons.join(' ')+'\n花種は視覚的比喩であり、処方の効果・安全性・配合濃度を評価しません。';
   part(selected);
 }
-function run(){try{$('error').textContent='';const unconfirmedPreview=!official&&!remoteProduct;if(!official&&!remoteProduct&&!isJapaneseIngredientsList($('ingredients').value))throw Error('日本向け容器・外箱に記載された日本語の成分名を入力してください。海外版INCIや英語の成分表では解析できません。');const unsureKind=$('kind').value==='unsure';if(ocrRequired&&!$('ocrChecked').checked)throw Error('写真と読み取り結果を確認・修正し、チェックを入れてください。');if(remoteProduct&&!remoteProduct.japanMarketConfirmed&&!remoteProduct.documentedPartial)throw Error('日本向け成分表示を確認できない商品は解析できません。');const result=analyze($('ingredients').value);current=result;$('sourceQuality').textContent=remoteProduct?.hypotheticalIngredients?'【AI推測・実配合未確認】この製品に含まれる証拠がない候補成分の役割だけを図示。全成分・薬用区分・濃度・安全性は不明。':unconfirmedPreview?'確認前の日本語成分名を参考分類。国内向け製品との一致・全成分の網羅性は未確認です。':remoteProduct?.documentedPartial?('部分表示：'+remoteProduct.partialEvidenceScope+'／判明した成分名のみ '+current.length+'件／配合順不明／全成分と現物ラベル未確認／確認日 '+(remoteProduct.partialCheckedOn||'未確認')):remoteProduct?provenanceText(provenance(remoteProduct)):official?'収録サンプル：'+product.name+'／メーカーの配合目的別表・配合順ではありません／出典：'+SOURCE:'利用者入力：メーカー公式原文・販売地域・処方バージョンは未確認です。';if(remoteProduct){for(const x of current){const row=remoteProduct.rows.find(r=>normalize(r.name)===normalize(x.name));if(row){const role=row.role;const mapped=/基剤/.test(role)?'root':/保湿|エモリエント|保護/.test(role)?'leaf':/乳化|可溶化|増粘|防腐|調整|酸化防止|キレート|安定/.test(role)?'stem':/着香|香料|感触/.test(role)?'scent':/整肌/.test(role)?'petal':null;if(mapped)x.group=mapped;x.role=row.role;x.evidence=row.evidence||'公式ページに記載された配合目的。分類は本アプリの解釈。';x.url=remoteProduct.url;}}}bloomRecommendation=recommendFlower(current);selected='petal';const counts=groups.map(([id])=>current.filter(x=>x.group===id).length),unknown=current.filter(x=>x.group==='unknown').length;const leaf=counts[2]>0;const known=current.length-unknown;const missingJapanese=remoteProduct?.englishInciReference?0:current.filter(x=>japaneseName(x)==='日本語表示名未確認').length;$('flowerTitle').textContent=remoteProduct?.hypotheticalIngredients?'AI推測成分の仮説の花（未確認）':remoteProduct?.englishInciReference?'英語INCI参考の花（日本向け処方未確認）':remoteProduct?.documentedPartial?'確認できた成分だけの花（部分表示）':known?(unknown?'確認できた成分の花':leaf?'うるおいの葉を広げる、一輪。':'土台と構造から、処方を眺める。'):'まだ、花のかたちはわかりません。';$('flowerSubtitle').textContent=remoteProduct?(productJapaneseAid(remoteProduct.name)?productJapaneseAid(remoteProduct.name)+'（公式名：'+remoteProduct.name+'）':remoteProduct.name):official?product.name:'入力された成分からの、役割の仮説です。';$('resultBadge').textContent=(remoteProduct?.hypotheticalIngredients?'AI推測・未確認・':remoteProduct?.documentedPartial?'部分表示・':unconfirmedPreview?'参考：':'')+`${known} / ${current.length}成分を分類`;$('analysisDetails').hidden=false;$('uncertainty').textContent=(unconfirmedPreview?'参考／':'')+
+function run(){try{$('error').textContent='';const unconfirmedPreview=!official&&!remoteProduct;if(!official&&!remoteProduct&&!isJapaneseIngredientsList($('ingredients').value))throw Error('日本向け容器・外箱に記載された日本語の成分名を入力してください。海外版INCIや英語の成分表では解析できません。');const unsureKind=$('kind').value==='unsure';if(remoteProduct&&!remoteProduct.japanMarketConfirmed&&!remoteProduct.documentedPartial)throw Error('日本向け成分表示を確認できない商品は解析できません。');const result=analyze($('ingredients').value);current=result;$('sourceQuality').textContent=remoteProduct?.hypotheticalIngredients?'【AI推測・実配合未確認】この製品に含まれる証拠がない候補成分の役割だけを図示。全成分・薬用区分・濃度・安全性は不明。':unconfirmedPreview?'確認前の日本語成分名を参考分類。国内向け製品との一致・全成分の網羅性は未確認です。':remoteProduct?.documentedPartial?('部分表示：'+remoteProduct.partialEvidenceScope+'／判明した成分名のみ '+current.length+'件／配合順不明／全成分と現物ラベル未確認／確認日 '+(remoteProduct.partialCheckedOn||'未確認')):remoteProduct?provenanceText(provenance(remoteProduct)):official?'収録サンプル：'+product.name+'／メーカーの配合目的別表・配合順ではありません／出典：'+SOURCE:'利用者入力：メーカー公式原文・販売地域・処方バージョンは未確認です。';if(remoteProduct){for(const x of current){const row=remoteProduct.rows.find(r=>normalize(r.name)===normalize(x.name));if(row){const role=row.role;const mapped=/基剤/.test(role)?'root':/保湿|エモリエント|保護/.test(role)?'leaf':/乳化|可溶化|増粘|防腐|調整|酸化防止|キレート|安定/.test(role)?'stem':/着香|香料|感触/.test(role)?'scent':/整肌/.test(role)?'petal':null;if(mapped)x.group=mapped;x.role=row.role;x.evidence=row.evidence||'公式ページに記載された配合目的。分類は本アプリの解釈。';x.url=remoteProduct.url;}}}bloomRecommendation=recommendFlower(current);selected='petal';const counts=groups.map(([id])=>current.filter(x=>x.group===id).length),unknown=current.filter(x=>x.group==='unknown').length;const leaf=counts[2]>0;const known=current.length-unknown;const missingJapanese=remoteProduct?.englishInciReference?0:current.filter(x=>japaneseName(x)==='日本語表示名未確認').length;$('flowerTitle').textContent=remoteProduct?.hypotheticalIngredients?'AI推測成分の仮説の花（未確認）':remoteProduct?.englishInciReference?'英語INCI参考の花（日本向け処方未確認）':remoteProduct?.documentedPartial?'確認できた成分だけの花（部分表示）':known?(unknown?'確認できた成分の花':leaf?'うるおいの葉を広げる、一輪。':'土台と構造から、処方を眺める。'):'まだ、花のかたちはわかりません。';$('flowerSubtitle').textContent=remoteProduct?(productJapaneseAid(remoteProduct.name)?productJapaneseAid(remoteProduct.name)+'（公式名：'+remoteProduct.name+'）':remoteProduct.name):official?product.name:'入力された成分からの、役割の仮説です。';$('resultBadge').textContent=(remoteProduct?.hypotheticalIngredients?'AI推測・未確認・':remoteProduct?.documentedPartial?'部分表示・':unconfirmedPreview?'参考：':'')+`${known} / ${current.length}成分を分類`;$('analysisDetails').hidden=false;$('uncertainty').textContent=(unconfirmedPreview?'参考／':'')+
  (unsureKind?'製品区分が未確認のため医薬部外品の表示区分・効能は判断しません。／':'')+
  (unknown?`未確認 ${unknown}成分あり・根拠は下で確認できます`:'成分の役割から描いたイメージです');if(remoteProduct?.englishInciReference)$('uncertainty').textContent='【必ず確認】海外公式等の英語INCI抜粋であり日本国内向け表示ではありません。国内版の処方、現物ラベル、販売地域・色・ロットの一致は未確認です。／'+$('uncertainty').textContent;
 if(remoteProduct?.hypotheticalIngredients)$('uncertainty').textContent='【AI推測・未確認】実際に商品へ配合されている根拠のない候補であり、実成分として扱えません。／'+$('uncertainty').textContent;if(remoteProduct?.documentedPartial&&!remoteProduct?.hypotheticalIngredients)$('uncertainty').textContent='【必ず確認】これらは全成分ではありません。未掲載成分は未知であり、花の形や既知成分数から処方全体を推定できません。／'+$('uncertainty').textContent;if($('kind').value==='quasi')$('uncertainty').textContent+='／薬用製品は成分の一般的役割のみを分類。効能・濃度は判定していません。';if(matchMedia('(max-width: 850px)').matches)$('flower').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});const summary=`${counts[0]?`根のベース成分${counts[0]}種`:'ベース骨格は未確認'}、${counts[1]?`茎の構造・安定性成分${counts[1]}種`:'構造成分は未確認'}、${counts[2]?`葉の保湿・保護成分${counts[2]}種`:'保湿・保護成分は未確認'}として読み解きました。${counts[3]?`花びらには機能性・訴求に関わる${counts[3]}種を対応させています。`:'花びらに当たる成分は今回の辞書では確認できません。'}${counts[4]?`香り・使用感に関わる成分は${counts[4]}種です。`:'香り・使用感に関わる成分は未確認です。'} 成分の種類数は配合量や効果の強さを表しません。`;$('summary').textContent=summary;$('coverage').textContent=`分類済み ${known}種 ／ 未確認 ${unknown}種。${missingJapanese?'日本語表示名未確認 '+missingJapanese+'種。':''}多機能の成分を一つの主分類に整理した説明用の図です。`;
@@ -2442,59 +2441,133 @@ $('saveMyFormula').onclick=()=>{
 applyProFromUrl();$('analyze').onclick=run;buttons();setupProUi();resetFlower($('flower'));$('flowerCaptionName').textContent='野の花';$('flowerCaptionNote').textContent='全成分から花を選びます。';
 $('download').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='処方の花-解析.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let photoURL,photoFile;
-let ocrReviewGeneration=0;
-function hideOCRReview(){
- ++ocrReviewGeneration;
- $('ocrReview').hidden=true;
- $('ocrReviewSummary').textContent='';
- $('ocrSuggestions').replaceChildren();
+// 写真検索：正面ラベルの大きな文字（ブランド名・商品名）を読み取り、収録商品と照合する。
+// 成分表の書き起こしはしない。写真は端末の外へ送らない。
+const PHOTO_GENERIC_TOKENS=new Set(['ローション','クリーム','セラム','化粧水','乳液','美容液','洗顔料','洗顔','クレンジング','トナー','マスク','シャンプー','トリートメント','コンディショナー','オイル','ミルク','ジェル','バーム','エッセンス','アンプル','パック','シートマスク','日焼け止め','下地','ファンデーション','リップ','ティント','アイシャドウ','チーク','パウダー','ミスト','スプレー','ソープ','石けん','石鹸','ハンドクリーム','ボディクリーム','ボディミルク','入浴剤','薬用','保湿','美白','敏感肌','乾燥肌','詰替','レフィル','本体','限定','新発売','医薬部外品','化粧品','スキンケア','モイスト','リッチ','ライト','さっぱり','しっとり','とてもしっとり','タイプ','シリーズ']);
+function photoFold(value){
+ return productFold(value)
+  .replace(/[゛゜]/g,'')
+  .replace(/ァ/g,'ア').replace(/ィ/g,'イ').replace(/ゥ/g,'ウ').replace(/ェ/g,'エ').replace(/ォ/g,'オ')
+  .replace(/ッ/g,'ツ').replace(/ャ/g,'ヤ').replace(/ュ/g,'ユ').replace(/ョ/g,'ヨ').replace(/ヮ/g,'ワ')
+  .replace(/ヶ/g,'ケ').replace(/ヵ/g,'カ').replace(/ー/g,'')
+  .replace(/[^a-z0-9ぁ-んァ-ヶ一-龠]/g,'');
 }
-async function refreshOCRReview(){
- const generation=++ocrReviewGeneration,raw=$('ingredients').value;
- if(!ocrRequired||inputMode!=='image'||!photoFile||!raw.trim()){
-  $('ocrReview').hidden=true;
-  $('ocrSuggestions').replaceChildren();
-  return;
- }
- $('ocrReview').hidden=false;
- $('ocrReviewSummary').textContent='成分名の候補を確認しています…';
- const archive=await formulaArchive();
- if(generation!==ocrReviewGeneration||raw!==$('ingredients').value)return;
- $('ocrSuggestions').replaceChildren();
- if(!archive){
-  $('ocrReviewSummary').textContent='校正候補を読み込めません。成分表を直接確認してください。';
-  return;
- }
- const known=createOCRLexicon(archive.records);
- const suggestions=findOCRCorrections(raw,known,{limit:12});
- $('ocrReviewSummary').textContent=suggestions.length?
-  '修正候補 '+suggestions.length+'件。写真と照らして、必要なものだけ選んでください。':
-  '修正候補は見つかりませんでした。読み取り結果の正しさを保証するものではありません。';
- for(const issue of suggestions){
-  const row=document.createElement('div');row.className='ocr-suggestion';
-  const title=document.createElement('strong');title.textContent='読み取り：'+issue.original;
-  const help=document.createElement('small');help.textContent=issue.reason+'（国内公式の掲載成分から候補を提示）';
-  row.append(title,help);
-  for(const label of issue.candidates){
-   const button=document.createElement('button');button.type='button';button.className='secondary';
-   button.textContent='「'+label+'」に修正';
-   button.onclick=()=>{
-    try{
-     if(raw!==$('ingredients').value)throw Error('文字が変更されています。');
-     $('ingredients').value=applyOCRCorrection(raw,issue,label);
-     $('ingredients').dispatchEvent(new Event('input',{bubbles:true}));
-     $('editorDetails').open=true;
-     $('ocrStatus').textContent='候補を反映しました。写真を確認してからチェックしてください。';
-    }catch(e){$('ocrStatus').textContent=e.message+'もう一度候補を確認してください。';refreshOCRReview();}
-   };
-   row.append(button);
+function photoTokensOf(sources){
+ const tokens=new Set();
+ for(const src of sources)
+  for(const t of String(src||'').normalize('NFKC').split(/[\s　・/／()（）「」【】:：,、-]+/)){
+   const f=photoFold(t);
+   if(f.length>=2)tokens.add(f);
   }
-  $('ocrSuggestions').append(row);
+ return tokens;
+}
+let photoSearchPool=null;
+async function loadPhotoSearchPool(){
+ if(photoSearchPool)return photoSearchPool;
+ const pool=registeredProducts.map(p=>({
+  brand:p.brand||'',name:p.name||'',aliases:p.aliases||[],
+  label:(p.brand?p.brand+' ':'')+p.name+(p.volume?' '+p.volume:'')+(p.variant?' '+p.variant:''),
+  open:()=>selectRegisteredFormula(p)
+ }));
+ try{
+  const catalog=await supplementalSourceCatalog();
+  for(const r of catalog.records||[])
+   pool.push({brand:r.brandName||'',name:r.productName||'',aliases:[],
+    label:(r.brandName?r.brandName+' ':'')+r.productName,
+    open:()=>showSupplementalProduct(r,catalog)});
+ }catch{/* 追加カタログが読めなくても登録商品だけで探す */}
+ const df=new Map();
+ for(const item of pool){
+  item.brandF=photoFold(item.brand);
+  item.nameF=photoFold(item.name);
+  item.tokens=photoTokensOf([item.name,...item.aliases]);
+  item.nameTokens=photoTokensOf([item.name]);
+  for(const t of item.tokens)df.set(t,(df.get(t)||0)+1);
+ }
+ photoSearchPool={pool,df};
+ return photoSearchPool;
+}
+async function matchPhotoProducts(text){
+ const hay=photoFold(text);
+ if(hay.length<3)return [];
+ const {pool,df}=await loadPhotoSearchPool();
+ const weight=t=>{const n=df.get(t)||0;return n<=20?12:n<=100?6:2;};
+ const hayBi=new Set();for(let i=0;i<hay.length-1;i++)hayBi.add(hay.slice(i,i+2));
+ const scored=[];
+ for(const item of pool){
+  let score=0,brandHit=false,tokenHits=0;
+  if(item.brandF.length>=3&&hay.includes(item.brandF)){score+=45;brandHit=true;}
+  if(!brandHit)for(const a of item.aliases){
+   const first=photoFold(String(a).normalize('NFKC').split(/[\s　]+/)[0]);
+   if(first.length>=3&&first!==item.brandF&&hay.includes(first)){score+=45;brandHit=true;break;}
+  }
+  if(item.nameF.length>=4&&!PHOTO_GENERIC_TOKENS.has(item.nameF)&&hay.includes(item.nameF))score+=70;
+  for(const t of item.tokens){
+   if(t===item.brandF)continue;
+   if(/^[a-z0-9]+$/.test(t)&&t.length<4)continue;
+   if(hay.includes(t)){
+    if(PHOTO_GENERIC_TOKENS.has(t))score+=4;
+    else{score+=item.nameTokens.has(t)?weight(t):Math.ceil(weight(t)/2);tokenHits++;}
+   }else if(PHOTO_GENERIC_TOKENS.has(t)&&item.nameTokens.has(t))score-=6;
+  }
+  if(brandHit){
+   const target=item.brandF+item.nameF,targetBi=new Set();
+   for(let i=0;i<target.length-1;i++)targetBi.add(target.slice(i,i+2));
+   let hit=0;for(const b of targetBi)if(hayBi.has(b))hit++;
+   if(targetBi.size)score+=Math.round(30*hit/targetBi.size);
+  }
+  if(score>=45&&(brandHit||(tokenHits>=2&&score>=60)))scored.push({item,score});
+ }
+ scored.sort((a,b)=>b.score-a.score||a.item.name.localeCompare(b.item.name,'ja'));
+ const seen=new Set(),result=[];
+ for(const x of scored){
+  const key=photoFold(x.item.brand+x.item.name);
+  if(seen.has(key))continue;
+  seen.add(key);result.push(x);
+  if(result.length>=12)break;
+ }
+ return result;
+}
+function renderPhotoCandidates(candidates){
+ const holder=$('photoCandidates');holder.replaceChildren();
+ if(!candidates.length){
+  $('ocrStatus').textContent='写真から商品を特定できませんでした。正面の商品名・ブランド名が大きく写るように撮り直すか、商品名検索・全成分入力をお使いください。';
+  const byName=document.createElement('button');byName.type='button';byName.className='secondary';
+  byName.textContent='商品名で探す';byName.onclick=()=>{tab('search');$('query').focus();};
+  const byText=document.createElement('button');byText.type='button';byText.className='secondary';
+  byText.textContent='全成分を入力する';byText.onclick=()=>tab('text');
+  holder.append(byName,byText);
+  return;
+ }
+ $('ocrStatus').textContent='写真から見つけた候補 '+candidates.length+'件です。読み取り結果からの推定なので、現物と照らして選んでください。';
+ for(const {item} of candidates){
+  const b=document.createElement('button');b.type='button';b.className='product-option';
+  b.textContent=item.label;
+  b.onclick=()=>{tab('search');item.open();};
+  holder.append(b);
  }
 }
-$('photo').onchange=()=>{const f=$('photo').files[0];if(!f)return;invalidate();$('japanConfirmed').checked=false;remoteProduct=null;$('sourceInfo').replaceChildren();official=false;ocrRequired=true;hideOCRReview();$('ocrChecked').checked=false;$('ocr').disabled=true;$('ingredients').value='';$('origin').textContent='画像読み取り・要確認';$('ocrStatus').textContent='';if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10*1024*1024){photoFile=null;$('photoPreview').hidden=true;$('ocrStatus').textContent='10MB以下のJPEG・PNG・WebPを選択してください。';return;}if(photoURL)URL.revokeObjectURL(photoURL);photoFile=f;photoURL=URL.createObjectURL(f);$('photoPreview').src=photoURL;$('photoPreview').hidden=false;$('ocr').disabled=false;};
-async function loadOCR(){if(window.Tesseract)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(Error('OCRを読み込めませんでした。通信を確認するか、全成分テキストを入力してください。'));document.head.append(s);});}
-$('ocr').onclick=async()=>{if(!photoFile)return;$('ocr').disabled=true;const targetFile=photoFile;try{$('ocrStatus').textContent='OCRを準備中です。初回は辞書の読み込みに時間がかかります。';await loadOCR();worker=await window.Tesseract.createWorker('jpn+eng',1,{logger:m=>{$('ocrStatus').textContent=`読み取り中… ${Math.round((m.progress||0)*100)}%`;}});const {data}=await worker.recognize(targetFile);if(targetFile!==photoFile||inputMode!=='image')return;$('ingredients').value=data.text;official=false;ocrRequired=true;$('ocrChecked').checked=false;$('ocrStatus').textContent=data.text.trim()?'読み取りが終わりました。写真で改行・成分名を確認し、必要に応じて修正してください。':'文字を検出できませんでした。明るく鮮明な画像か、手入力をお使いください。';refreshOCRReview();}catch(e){$('ocrStatus').textContent='読み取りできませんでした。全成分の手入力も利用できます。 '+e.message;}finally{if(worker){await worker.terminate();worker=null;}$('ocr').disabled=false;}};
+async function preprocessPhoto(file){
+ try{
+  const bitmap=await createImageBitmap(file);
+  const long=Math.max(bitmap.width,bitmap.height);
+  const scale=Math.min(2.5,Math.max(0.3,1600/long));
+  const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,w,h);
+  const img=ctx.getImageData(0,0,w,h),d=img.data;
+  for(let i=0;i<d.length;i+=4){
+   const v=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+   const c=Math.max(0,Math.min(255,(v-128)*1.3+128));
+   d[i]=d[i+1]=d[i+2]=c;
+  }
+  ctx.putImageData(img,0,0);
+  return await new Promise(r=>canvas.toBlob(r,'image/png'))||file;
+ }catch{return file;}
+}
+$('photo').onchange=()=>{const f=$('photo').files[0];if(!f)return;$('photoCandidates').replaceChildren();$('ocr').disabled=true;$('ocrStatus').textContent='';if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10*1024*1024){photoFile=null;$('photoPreview').hidden=true;$('ocrStatus').textContent='10MB以下のJPEG・PNG・WebPを選択してください。';return;}if(photoURL)URL.revokeObjectURL(photoURL);photoFile=f;photoURL=URL.createObjectURL(f);$('photoPreview').src=photoURL;$('photoPreview').hidden=false;$('ocr').disabled=false;$('ocrStatus').textContent='「写真から商品を探す」を押してください。';};
+async function loadOCR(){if(window.Tesseract)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(Error('読み取り部品を読み込めませんでした。通信を確認するか、商品名で検索してください。'));document.head.append(s);});}
+$('ocr').onclick=async()=>{if(!photoFile)return;$('ocr').disabled=true;const targetFile=photoFile;try{$('ocrStatus').textContent='読み取りを準備中です。初回は辞書の読み込みに時間がかかります。';$('photoCandidates').replaceChildren();await loadOCR();worker=await window.Tesseract.createWorker('jpn+eng',1,{logger:m=>{$('ocrStatus').textContent=`商品名を読み取り中… ${Math.round((m.progress||0)*100)}%`;}});await worker.setParameters({tessedit_pageseg_mode:'11'});const image=await preprocessPhoto(targetFile);const {data}=await worker.recognize(image);if(targetFile!==photoFile||inputMode!=='image')return;const candidates=await matchPhotoProducts(data.text||'');if(targetFile!==photoFile||inputMode!=='image')return;renderPhotoCandidates(candidates);}catch(e){$('ocrStatus').textContent='読み取れませんでした。商品名検索か全成分の入力も利用できます。 '+e.message;}finally{if(worker){await worker.terminate();worker=null;}$('ocr').disabled=false;}};
 
 // SVGは説明用の画像として扱い、キーボード操作は画面下の実際のボタンに集約。
 for(const [id] of groups){const node=$('visual'+id[0].toUpperCase()+id.slice(1));node.style.cursor='pointer';node.onclick=()=>part(id);}
