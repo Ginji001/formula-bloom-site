@@ -7361,6 +7361,11 @@ const catalogRoles=[
   ['酸化亜鉛混合物V','petal','紫外線防止'],
   ['クロルヒドロキシアルミニウム液','root','基剤'],
   ['ＳＥステアリン酸グリセリン','stem','乳化'],
+  ['乳酸桿菌／セイヨウナシ果汁発酵液','petal','整肌用途の発酵液'],
+  ['乳酸桿菌／豆乳発酵液','petal','整肌用途の発酵液'],
+  ['トリ（カプリル酸／カプリン酸）グリセリル','root','エモリエント'],
+  ['ＰＥＧ－４０水添ヒマシ油','stem','乳化・可溶化'],
+  ['アスコルビン酸Ｎａ','petal','整肌・成分の酸化防止など'],
 ];
 for(const [name,group,role] of catalogRoles)dictionary.set(normalize(name),{group,role,evidence:'一般的な配合用途に基づく推定。個別文献の確認、当該製品中の配合目的・濃度・効果は未確認。',url:'https://single-market-economy.ec.europa.eu/sectors/cosmetics/cosmetic-ingredient-database_en'});
 export const product={name:'ちふれ 保湿化粧水 とてもしっとりタイプ',date:'2026-10-28',source:SOURCE,order:'メーカーの目的別表・配合順ではありません',ingredients:rows.map(r=>r[0]).join('、')};
